@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Travel Itinerary Dashboard</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    
+    <style>
+        .glass-card {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .progress-bar {
+            height: 4px;
+            background: linear-gradient(to right, #3b82f6, #8b5cf6);
+            border-radius: 2px;
+            transition: width 0.5s ease;
+        }
+        
+        .time-marker {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #f59e0b;
+            border: 2px solid white;
+            border-radius: 50%;
+            z-index: 1000;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        
+        .train-icon {
+            font-size: 24px;
+            color: #ef4444;
+            animation: trainMove 2s infinite alternate;
+        }
+        
+        @keyframes trainMove {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="flex flex-col lg:flex-row h-screen">
+        <!-- Left Sidebar -->
+        <div class="w-full lg:w-80 bg-gray-800/80 backdrop-blur border-r border-gray-700 flex flex-col">
+            <!-- Header -->
+            <div class="p-6 border-b border-gray-700">
+                <h1 class="text-2xl font-bold text-white">Himachal Pradesh 26'</h1>
+                <p class="text-gray-400 text-sm">10th Feb - 21st Feb 2026</p>
+                <div class="mt-4">
+                    <div class="flex justify-between text-xs text-gray-400 mb-1">
+                        <span>Progress</span>
+                        <span>Day 1/12</span>
+                    </div>
+                    <div class="w-full bg-gray-700 rounded-full h-2">
+                        <div class="bg-blue-500 h-2 rounded-full" style="width: 8%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Places Navigation -->
+            <div class="flex-1 overflow-y-auto py-4 space-y-2" id="sidebar-places">
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <span class="material-symbols-outlined text-xl">train</span>
+                    <span class="hidden lg:block font-medium">Journey Start</span>
+                </button>
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <span class="material-symbols-outlined text-xl">church</span>
+                    <span class="hidden lg:block font-medium">Shimla</span>
+                </button>
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors bg-blue-600/20 text-blue-400 border-r-2 border-blue-500">
+                    <span class="material-symbols-outlined text-xl">forest</span>
+                    <span class="hidden lg:block font-medium">Kasol</span>
+                </button>
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <span class="material-symbols-outlined text-xl">snowboarding</span>
+                    <span class="hidden lg:block font-medium">Manali</span>
+                </button>
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <span class="material-symbols-outlined text-xl">landscape</span>
+                    <span class="hidden lg:block font-medium">Jibhi</span>
+                </button>
+                <button class="w-full text-left px-4 lg:px-6 py-3 flex items-center space-x-3 transition-colors text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <span class="material-symbols-outlined text-xl">train</span>
+                    <span class="hidden lg:block font-medium">Return</span>
+                </button>
+            </div>
+
+            <!-- Export Button -->
+            <div class="p-4 border-t border-gray-700">
+                <button onclick="exportDashboard()" class="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white py-3 px-4 rounded-xl font-medium transition-all">
+                    Export Itinerary
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-1 lg:grid lg:grid-cols-3 flex flex-col">
+            <!-- Timeline -->
+            <div class="lg:col-span-1 bg-gray-800/30 backdrop-blur border-b lg:border-b-0 lg:border-r border-gray-700 p-6 overflow-y-auto">
+                <div class="mb-6">
+                    <h2 class="text-xl font-bold mb-2">Day 1: 10th Feb, Tue</h2>
+                    <h3 class="text-lg text-blue-400 font-medium mb-4">Vasai Station | Depart</h3>
+                    
+                    <!-- Train Info Card -->
+                    <div class="glass-card rounded-xl p-4 mb-4 border border-blue-500/30">
+                        <div class="flex items-center mb-2">
+                            <span class="material-symbols-outlined text-red-500 mr-2 train-icon">train</span>
+                            <h4 class="font-bold">Gao Sampark Kranti (12449)</h4>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div>
+                                <span class="text-gray-400">Departure:</span>
+                                <div class="font-medium">Vasai, 9:10 PM</div>
+                            </div>
+                            <div>
+                                <span class="text-gray-400">Arrival:</span>
+                                <div class="font-medium">Chandigarh, 6:25 PM</div>
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <div class="flex justify-between text-xs text-gray-400 mb-1">
+                                <span>Day 1 Progress</span>
+                                <span>21:10 - 00:00</span>
+                            </div>
+                            <div class="w-full bg-gray-700 rounded-full h-2">
+                                <div class="bg-red-500 h-2 rounded-full" style="width: 30%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Current Train Location -->
+                    <div class="glass-card rounded-xl p-4 mb-4">
+                        <div class="flex items-center">
+                            <div class="time-marker" style="left: 30%;"></div>
+                            <div class="ml-4">
+                                <div class="font-medium">Current Location</div>
+                                <div class="text-sm text-gray-400">Palghar Station</div>
+                                <div class="text-xs text-gray-500 mt-1">Next: Vapi (11:45 PM)</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-green-500 rounded-full border-2 border-white shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">9:10 PM</div>
+                            <div class="text-gray-200 font-medium">Departure from Vasai Station</div>
+                        </div>
+                        
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-yellow-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">10:30 PM</div>
+                            <div class="text-gray-200 font-medium">Arrival at Palghar</div>
+                        </div>
+                        
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-yellow-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">11:45 PM</div>
+                            <div class="text-gray-200 font-medium">Arrival at Vapi</div>
+                        </div>
+                        
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">12:00 AM</div>
+                            <div class="text-gray-200 font-medium">Continue journey (Day 2)</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-6">
+                    <h2 class="text-xl font-bold mb-2">Day 2: 11th Feb, Wed</h2>
+                    <h3 class="text-lg text-blue-400 font-medium mb-4">Arrival in Hills</h3>
+                    
+                    <div class="space-y-4">
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">6:25 PM</div>
+                            <div class="text-gray-200 font-medium">Arrival at Chandigarh Station</div>
+                        </div>
+                        
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">Evening</div>
+                            <div class="text-gray-200 font-medium">Drive to Shimla (Dinner on the way)</div>
+                        </div>
+                        
+                        <div class="relative group">
+                            <div class="absolute -left-3 top-3 w-3 h-3 bg-blue-500 rounded-full border-2 border-white"></div>
+                            <div class="text-xs text-gray-400 font-mono mb-1">Night</div>
+                            <div class="text-gray-200 font-medium">Check-in at Shimla</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map & Recommendations -->
+            <div class="lg:col-span-2 space-y-6 flex flex-col h-full p-6">
+                <!-- Map Widget -->
+                <div class="glass-card rounded-2xl p-1 h-64 lg:h-80 relative overflow-hidden">
+                    <div id="map" class="w-full h-full rounded-xl z-0"></div>
+                    <div class="absolute bottom-3 right-3 z-[400] bg-gray-900/80 backdrop-blur px-3 py-1 rounded-full text-xs text-white border border-gray-700 pointer-events-none">
+                        Leaflet | © OpenStreetMap
+                    </div>
+                    
+                    <!-- Train Animation -->
+                    <div class="absolute" id="train-marker" style="left: 30%; top: 40%;">
+                        <span class="material-symbols-outlined text-red-500 train-icon">train</span>
+                    </div>
+                </div>
+
+                <!-- Recommendations -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Things to Do -->
+                    <div class="glass-card rounded-2xl p-6">
+                        <h3 class="flex items-center text-gray-300 font-semibold uppercase tracking-wider text-xs mb-4">
+                            <span class="material-symbols-outlined text-lg mr-2 text-green-400">hiking</span> 
+                            Current Train Route
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
+                                <div>
+                                    <div class="font-medium">Vasai</div>
+                                    <div class="text-xs text-gray-400">21:10</div>
+                                </div>
+                                <div class="text-gray-500">→</div>
+                                <div>
+                                    <div class="font-medium">Chandigarh</div>
+                                    <div class="text-xs text-gray-400">06:25+1</div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-sm text-gray-300">
+                                <div class="mb-2"><strong>Distance:</strong> 1,420 km</div>
+                                <div class="mb-2"><strong>Duration:</strong> 33h 15m</div>
+                                <div class="mb-2"><strong>Route:</strong> Western Railway → Central Railway → Northern Railway</div>
+                                <div class="text-xs text-gray-500">via Mumbai Central, Bhopal, Delhi</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Food Spots -->
+                    <div class="glass-card rounded-2xl p-6">
+                        <h3 class="flex items-center text-gray-300 font-semibold uppercase tracking-wider text-xs mb-4">
+                            <span class="material-symbols-outlined text-lg mr-2 text-orange-400">restaurant</span> 
+                            Train Info
+                        </h3>
+                        <div class="space-y-3">
+                            <div class="p-3 bg-gray-700/50 rounded-lg">
+                                <div class="font-medium">Gao Sampark Kranti (12449)</div>
+                                <div class="text-sm text-gray-400 mt-1">New Delhi - Hazrat Nizamuddin to Mumbai Central</div>
+                                <div class="mt-2 text-xs">
+                                    <div class="flex justify-between"><span>Coach Type:</span> <span>3A, 2A, SL</span></div>
+                                    <div class="flex justify-between"><span>Food:</span> <span>Available</span></div>
+                                    <div class="flex justify-between"><span>WiFi:</span> <span>No</span></div>
+                                </div>
+                            </div>
+                            
+                            <div class="p-3 bg-gray-700/50 rounded-lg">
+                                <div class="font-medium">Major Stops</div>
+                                <div class="text-sm text-gray-400 mt-1">
+                                    <div class="mt-1">Mumbai Central (22:30)</div>
+                                    <div>Bhopal Jn (04:40)</div>
+                                    <div>Delhi (11:00)</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- JSZip for export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <script>
+        // Trip data
+        const tripData = {
+            tripName: "Himachal Pradesh 26'",
+            dates: "10th Feb - 21st Feb 2026",
+            places: [
+                {
+                    id: "travel_start",
+                    name: "Journey Start",
+                    icon: "train",
+                    heroImage: "/gen?prompt=Indian+railway+train+travel+window+view+scenic+night&aspect=16:9",
+                    coords: [19.3833, 72.8333], // Vasai
+                    days: [
+                        {
+                            dayNum: 1,
+                            date: "10th Feb, Tue",
+                            title: "Vasai Station | Depart",
+                            activities: [
+                                { time: "9:10 PM", text: "Departure from Vasai Station", icon: "train", type: "travel" }
+                            ],
+                            // Detailed route for Day 1 (Train journey with stops)
+                            route: [
+                                [19.3833, 72.8333], // Vasai
+                                [19.3116, 72.8275], // Palghar (approximate)
+                                [19.0760, 72.8777], // Vapi (approximate)
+                                [20.2961, 73.0158], // Nasik Road (approximate)
+                                [19.9975, 73.3148], // Igatpuri (approximate)
+                                [19.0760, 72.8777], // Surat (approximate)
+                                [21.1702, 72.8311], // Bharuch (approximate)
+                                [22.3039, 73.1339], // Vadodara (approximate)
+                                [23.0320, 72.5534], // Ahmedabad (approximate)
+                                [26.4499, 77.5870], // Ratlam (approximate)
+                                [23.1757, 75.7873], // Indore (approximate)
+                                [23.2592, 77.4126], // Bhopal (approximate)
+                                [28.6139, 77.2090], // Delhi (approximate)
+                                [30.7333, 76.7794]  // Chandigarh (final destination for day 1 journey)
+                            ],
+                            mapFocus: [19.3833, 72.8333],
+                            note: "Check tickets & train status."
+                        }
+                    ]
+                },
+                {
+                    id: "shimla",
+                    name: "Shimla",
+                    icon: "church",
+                    heroImage: "/gen?prompt=Shimla+Mall+Road+Ridge+church+winter+snow+night+cinematic&aspect=16:9",
+                    coords: [31.1048, 77.1734],
+                    days: [
+                        {
+                            dayNum: 2,
+                            date: "11th Feb, Wed",
+                            title: "Arrival in Hills",
+                            activities: [
+                                { time: "6:25 PM", text: "Arrival at Chandigarh Station", icon: "location_on", type: "travel" },
+                                { time: "Evening", text: "Drive to Shimla (Dinner on the way)", icon: "directions_car", type: "travel" },
+                                { time: "Night", text: "Check-in at Shimla", icon: "hotel", type: "stay" }
+                            ],
+                            // Route for Day 2 (Train arrival + Drive to Shimla)
+                            route: [
+                                [30.7333, 76.7794], // Chandigarh (Train arrival)
+                                [30.9441, 76.9897], // Pinjore (approximate)
+                                [31.0642, 77.0659], // Kalka (approximate)
+                                [31.1048, 77.1734]  // Shimla (Destination)
+                            ],
+                            mapFocus: [30.7333, 76.7794], // Chandigarh
+                        },
+                        {
+                            dayNum: 3,
+                            date: "12th Feb, Thu",
+                            title: "Exploring Shimla",
+                            mapFocus: [31.1048, 77.1734],
+                            activities: [
+                                { time: "Morning", text: "Trek/Ropeway to Jakhu Temple", icon: "hiking", type: "activity", image: "/image?query=Jakhu+Temple+Shimla+statue&aspect=4:3" },
+                                { time: "Breakfast", text: "Cafe Under Tree", icon: "restaurant", type: "food" },
+                                { time: "Afternoon", text: "Train Shimla to Summer Hill, Walk to Viceroy Lodge", icon: "train", type: "activity", image: "/image?query=Viceroy+Lodge+Shimla+building&aspect=4:3" },
+                                { time: "5:00 PM", text: "Explore Mall Road & Lakkar Bazar", icon: "shopping_bag", type: "leisure" },
+                                { time: "8:00 PM", text: "Dinner", icon: "restaurant", type: "food" }
+                            ],
+                            sights: [
+                                { name: "Jakhu Temple", desc: "Highest temple in Shimla with Hanuman statue", coords: [31.1123, 77.1845], image: "/image?query=Jakhu+Temple+Shimla+statue&aspect=4:3" },
+                                { name: "Viceroy Lodge", desc: "Historic summer home of British Viceroy", coords: [31.0989, 77.1687], image: "/image?query=Viceroy+Lodge+Shimla+building&aspect=4:3" },
+                                { name: "Mall Road", desc: "Central promenade with colonial architecture", coords: [31.1050, 77.1730], image: "/gen?prompt=Shimla+Mall+Road+Ridge+church+winter+snow+night+cinematic&aspect=4:3" }
+                            ],
+                            food: [
+                                { name: "Himachali Rasoi", type: "Authentic", image: "/image?query=Himachali+Rasoi+Shimla+food&aspect=4:3" },
+                                { name: "Cafe Simla Times", type: "Cafe", image: "/gen?prompt=Wake+and+Bake+cafe+shimla+interior&aspect=4:3" },
+                                { name: "Eighteen71 Cookhouse", type: "Fine Dining", image: "/gen?prompt=Eighteen71+Cookhouse+Shimla&aspect=4:3" }
+                            ]
+                        },
+                        {
+                            dayNum: 4,
+                            date: "13th Feb, Fri",
+                            title: "Shimla to Kasol",
+                            activities: [
+                                { time: "Morning", text: "Depart for Kasol (8 hrs drive)", icon: "directions_car", type: "travel" },
+                                { time: "Evening", text: "Reach Kasol", icon: "location_on", type: "arrival" },
+                                { time: "Night", text: "Dinner at Panjtara Bar & Grill", icon: "restaurant", type: "food" }
+                            ],
+                            // Route for Day 4 (Shimla to Kasol)
+                            route: [
+                                [31.1048, 77.1734], // Shimla
+                                [31.2267, 77.1734], // Solan (approximate)
+                                [31.3267, 77.1333], // Baddi (approximate)
+                                [31.5000, 77.2000], // Kharar (approximate)
+                                [31.7000, 77.2500], // Sundernagar (approximate)
+                                [32.0098, 77.3149]  // Kasol
+                            ],
+                            mapFocus: [31.5, 77.2] // Enroute
+                        }
+                    ]
+                },
+                {
+                    id: "kasol",
+                    name: "Kasol",
+                    icon: "forest",
+                    heroImage: "/gen?prompt=Kasol+Parvati+valley+river+mist+mountains+morning&aspect=16:9",
+                    coords: [32.0098, 77.3149],
+                    days: [
+                        {
+                            dayNum: 5,
+                            date: "14th Feb, Sat",
+                            title: "Vibes of Kasol",
+                            mapFocus: [32.0098, 77.3149],
+                            activities: [
+                                { time: "Morning", text: "Breakfast at Evergreen Cafe", icon: "restaurant", type: "food", image: "/image?query=Evergreen+Cafe+Kasol+food&aspect=4:3" },
+                                { time: "Late Morning", text: "Hike to Chalal (2 hrs both ways)", icon: "hiking", type: "activity", image: "/image?query=Chalal+village+path+Kasol&aspect=4:3" },
+                                { time: "Lunch", text: "Lunch in Chalal or Riverside", icon: "restaurant", type: "food" },
+                                { time: "Evening", text: "Explore Kasol Market", icon: "storefront", type: "leisure" },
+                                { time: "Night", text: "Dinner at Riverside Restaurant", icon: "restaurant", type: "food" }
+                            ],
+                            sights: [
+                                { name: "Parvati River", desc: "Scenic river flowing through Kasol", coords: [32.0098, 77.3149], image: "/gen?prompt=Kasol+Parvati+valley+river+mist+mountains+morning&aspect=16:9" },
+                                { name: "Chalal Village", desc: "Peaceful village upstream from Kasol", coords: [32.0500, 77.3500], image: "/image?query=Chalal+village+path+Kasol&aspect=4:3" },
+                                { name: "Kasol Market", desc: "Bustling market with local goods", coords: [32.0100, 77.3150], image: "/gen?prompt=Kasol+street+market+valley&aspect=4:3" }
+                            ],
+                            food: [
+                                { name: "Evergreen Cafe", type: "Cafe", image: "/image?query=Evergreen+Cafe+Kasol+food&aspect=4:3" },
+                                { name: "MoonDance cafe", type: "Cafe", image: "/gen?prompt=MoonDance+cafe+Kasol&aspect=4:3" },
+                                { name: "Panjtara", type: "Grill", image: "/gen?prompt=Panjtara+Kasol+grill&aspect=4:3" }
+                            ]
+                        },
+                        {
+                            dayNum: 6,
+                            date: "15th Feb, Sun",
+                            title: "Into the Fairy Forest",
+                            mapFocus: [32.0200, 77.4500],
+                            activities: [
+                                { time: "Morning", text: "Hike to Kutla OR Tosh", icon: "hiking", type: "activity", image: "/image?query=Tosh+village+view&aspect=4:3" },
+                                { time: "Afternoon", text: "Explore Fairy Forest", icon: "park", type: "activity", image: "/gen?prompt=Fairy+Forest+Pulga+pine+trees+magic&aspect=4:3" },
+                                { time: "Evening", text: "Market Stroll & Dinner", icon: "restaurant", type: "leisure" }
+                            ],
+                            route: [
+                                [32.0098, 77.3149], // Kasol
+                                [32.0200, 77.3500], // Tosh (approximate)
+                                [32.0200, 77.4500]  // Fairy Forest area
+                            ]
+                        },
+                        {
+                            dayNum: 7,
+                            date: "16th Feb, Mon",
+                            title: "Pulga to Manali",
+                            mapFocus: [32.1000, 77.2500],
+                            activities: [
+                                { time: "Morning", text: "Breakfast & Depart for Manali", icon: "directions_bus", type: "travel" },
+                                { time: "Afternoon", text: "Reach Manali", icon: "location_on", type: "arrival" },
+                                { time: "Evening", text: "Walk to Hadimba Temple / Deodar Forest", icon: "temple_hindu", type: "activity", image: "/image?query=Hadimba+Devi+Temple+Manali+snow&aspect=4:3" },
+                                { time: "Night", text: "Old Manali Dinner", icon: "restaurant", type: "food" }
+                            ],
+                            // Route for Day 7 (Kasol to Manali via Pulga)
+                            route: [
+                                [32.0200, 77.4500], // Pulga area
+                                [32.1000, 77.3000], // Barshaini (approximate)
+                                [32.2432, 77.1892]  // Manali
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: "manali",
+                    name: "Manali",
+                    icon: "snowboarding",
+                    heroImage: "/gen?prompt=Old+Manali+street+cafes+snow+peaks+background+evening&aspect=16:9",
+                    coords: [32.2432, 77.1892],
+                    days: [
+                        {
+                            dayNum: 8,
+                            date: "17th Feb, Tue",
+                            title: "Manali Exploration",
+                            mapFocus: [32.2432, 77.1892],
+                            activities: [
+                                { time: "Morning", text: "Manali Wildlife Sanctuary / Treks", icon: "nature_people", type: "activity", image: "/gen?prompt=Manali+Wildlife+Sanctuary+winter&aspect=4:3" },
+                                { time: "Afternoon", text: "Lunch", icon: "restaurant", type: "food" },
+                                { time: "Post-Lunch", text: "Scenic Walk: Kanyal Circuit OR Lamadugh", icon: "hiking", type: "activity" },
+                                { time: "Evening", text: "Market Area", icon: "storefront", type: "leisure" }
+                            ],
+                            sights: [
+                                { name: "Hadimba Temple", desc: "Ancient temple surrounded by deodar forest", coords: [32.2432, 77.1892], image: "/image?query=Hadimba+Devi+Temple+Manali+snow&aspect=4:3" },
+                                { name: "Manali Wildlife Sanctuary", desc: "Sanctuary with diverse flora and fauna", coords: [32.3000, 77.1500], image: "/gen?prompt=Manali+Wildlife+Sanctuary+winter&aspect=4:3" },
+                                { name: "Old Manali", desc: "Tranquil area with cafes and riverside views", coords: [32.2600, 77.1800], image: "/gen?prompt=Old+Manali+street+cafes+snow+peaks+background+evening&aspect=16:9" }
+                            ],
+                            food: [
+                                { name: "Rockys Cafe", type: "Cafe", image: "/gen?prompt=Rockys+Cafe+Manali+view&aspect=4:3" },
+                                { name: "Chopsticks Restaurant", type: "Chinese", image: "/gen?prompt=Chopsticks+Restaurant+Manali+food&aspect=4:3" },
+                                { name: "The Lazy Dog", type: "Cafe", image: "/gen?prompt=The+Lazy+Dog+Manali+interior&aspect=4:3" }
+                            ]
+                        },
+                        {
+                            dayNum: 9,
+                            date: "18th Feb, Wed",
+                            title: "Manali to Jibhi",
+                            activities: [
+                                { time: "Morning", text: "Breakfast & Leave for Jibhi (4-5 hrs)", icon: "directions_car", type: "travel" },
+                                { time: "Afternoon", text: "Reach Jibhi", icon: "location_on", type: "arrival" },
+                                { time: "Evening", text: "Relax at Cafe", icon: "coffee", type: "leisure" }
+                            ],
+                            // Route for Day 9 (Manali to Jibhi)
+                            route: [
+                                [32.2432, 77.1892], // Manali
+                                [31.9000, 77.2500], // Kullu (approximate)
+                                [31.7500, 77.3000], // Banjar (approximate)
+                                [31.6366, 77.3470]  // Jibhi
+                            ],
+                            mapFocus: [31.8000, 77.2500]
+                        }
+                    ]
+                },
+                {
+                    id: "jibhi",
+                    name: "Jibhi",
+                    icon: "landscape",
+                    heroImage: "/gen?prompt=Jibhi+Tirthan+valley+wooden+cottage+river+stream&aspect=16:9",
+                    coords: [31.6366, 77.3470],
+                    days: [
+                        {
+                            dayNum: 10,
+                            date: "19th Feb, Thu",
+                            title: "Jibhi Hidden Gems",
+                            mapFocus: [31.6366, 77.3470],
+                            activities: [
+                                { time: "Day", text: "Visit Jibhi Waterfall", icon: "waterfall_chart", type: "activity", image: "/image?query=Jibhi+Waterfall+Himachal&aspect=4:3" },
+                                { time: "Afternoon", text: "Mini Thailand / Kulhi Katandi", icon: "terrain", type: "activity", image: "/gen?prompt=Jibhi+Mini+Thailand+rock+formation&aspect=4:3" },
+                                { time: "Evening", text: "Cafe Hopping", icon: "restaurant", type: "leisure" }
+                            ],
+                            sights: [
+                                { name: "Jibhi Waterfall", desc: "Beautiful waterfall in the village", coords: [31.6366, 77.3470], image: "/image?query=Jibhi+Waterfall+Himachal&aspect=4:3" },
+                                { name: "Mini Thailand", desc: "Scenic rock formations", coords: [31.6400, 77.3500], image: "/gen?prompt=Jibhi+Mini+Thailand+rock+formation&aspect=4:3" },
+                                { name: "Tirthan Valley", desc: "Scenic valley with pristine environment", coords: [31.6200, 77.3300], image: "/gen?prompt=Jibhi+Tirthan+valley+wooden+cottage+river+stream&aspect=16:9" }
+                            ],
+                            food: [
+                                { name: "Hope Cafe", type: "Cafe", image: "/gen?prompt=Hope+Cafe+Jibhi+cozy&aspect=4:3" },
+                                { name: "Enzos Coffeehouse", type: "Cafe", image: "/gen?prompt=Enzos+Coffeehouse+Jibhi&aspect=4:3" },
+                                { name: "Reverberate Cafe", type: "Cafe", image: "/gen?prompt=Reverberate+Cafe+Jibhi&aspect=4:3" }
+                            ]
+                        },
+                        {
+                            dayNum: 11,
+                            date: "20th Feb, Fri",
+                            title: "Return to Plains",
+                            activities: [
+                                { time: "9:00 AM", text: "Depart for Chandigarh (9 hrs)", icon: "directions_car", type: "travel" },
+                                { time: "Night", text: "Reach Chandigarh", icon: "location_city", type: "arrival" }
+                            ],
+                            // Route for Day 11 (Jibhi to Chandigarh)
+                            route: [
+                                [31.6366, 77.3470], // Jibhi
+                                [31.4000, 77.2000], // Kullu (return route)
+                                [31.1000, 77.0000], // Mandi (approximate)
+                                [30.7333, 76.7794]  // Chandigarh
+                            ],
+                            mapFocus: [31.2, 76.9]
+                        }
+                    ]
+                },
+                {
+                    id: "return",
+                    name: "Return",
+                    icon: "train",
+                    heroImage: "/gen?prompt=Chandigarh+railway+station+night&aspect=16:9",
+                    coords: [30.7333, 76.7794],
+                    days: [
+                        {
+                            dayNum: 12,
+                            date: "21st Feb, Sat",
+                            title: "Homecoming",
+                            activities: [
+                                { time: "2:00 AM", text: "Train Departure", icon: "train", type: "travel" },
+                                { time: "11:00 PM", text: "Reach Vasai", icon: "home", type: "arrival" }
+                            ],
+                            // Route for Day 12 (Train from Chandigarh to Vasai)
+                            route: [
+                                [30.7333, 76.7794], // Chandigarh
+                                [28.6139, 77.2090], // Delhi
+                                [23.2592, 77.4126], // Bhopal
+                                [21.1702, 72.8311], // Bharuch
+                                [19.3833, 72.8333]  // Vasai
+                            ],
+                            mapFocus: [19.3833, 72.8333]
+                        }
+                    ]
+                }
+            ]
+        };
+
+        // Initialize map
+        let map = null;
+        let markers = [];
+        let routeLine = null;
+        let trainMarker = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap(tripData.places[0].days[0]); // Initialize with first day
+            animateTrain();
+        });
+
+        function initMap(day) {
+            // If map instance exists, remove it
+            if (map) {
+                map.remove();
+                map = null;
+            }
+
+            // Create the map instance
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            });
+
+            // Use OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Check if the current day has a 'route' defined
+            if (day.route && day.route.length > 1) {
+                // Create a more detailed polyline from the route coordinates
+                routeLine = L.polyline(day.route, {
+                    color: '#3b82f6', // Blue color
+                    weight: 5,
+                    opacity: 0.8,
+                    dashArray: '10, 10' // More pronounced dashed line
+                }).addTo(map);
+
+                // Fit the map view to show the entire route
+                map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+
+                // Add markers for each point on the route
+                day.route.forEach((point, index) => {
+                    let label = `Point ${index + 1}`;
+                    if (index === 0) {
+                        label = 'Start';
+                    } else if (index === day.route.length - 1) {
+                        label = 'End';
+                    }
+
+                    // Use different icons for start and end
+                    const icon = L.divIcon({
+                        className: 'bg-transparent',
+                        html: `<div class="${index === 0 ? 'w-4 h-4 bg-green-500' : index === day.route.length - 1 ? 'w-4 h-4 bg-red-500' : 'w-3 h-3 bg-blue-500'} rounded-full border-2 border-white shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>`,
+                        iconSize: [index === 0 || index === day.route.length - 1 ? [16, 16] : [12, 12]]
+                    });
+
+                    L.marker(point, { icon: icon })
+                        .addTo(map)
+                        .bindPopup(`<b style="color:black">${label}</b><br>[${point[0].toFixed(3)}, ${point[1].toFixed(3)}]`);
+                });
+
+                // Add animated train marker for travel days
+                if (day.activities.some(act => act.type === 'travel' && act.icon === 'train')) {
+                    // Position train at 30% along the route for demonstration
+                    const trainPos = interpolatePosition(day.route, 0.3);
+                    trainMarker = L.marker(trainPos, {
+                        icon: L.divIcon({
+                            className: 'bg-transparent',
+                            html: '<span class="material-symbols-outlined text-red-500 train-icon">train</span>',
+                            iconSize: [32, 32]
+                        })
+                    }).addTo(map);
+                }
+            } else {
+                // For non-travel days, set the view to the mapFocus or default location
+                const center = day.mapFocus || [31.1048, 77.1734];
+                map.setView(center, 13);
+
+                // Add Markers for Sights if available
+                if (day.sights) {
+                    day.sights.forEach(sight => {
+                        if (sight.coords) {
+                            const icon = L.divIcon({
+                                className: 'bg-transparent',
+                                html: `<div class="w-3 h-3 bg-green-500 rounded-full border-2 border-white shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>`,
+                                iconSize: [12, 12]
+                            });
+                            L.marker(sight.coords, { icon: icon })
+                                .addTo(map)
+                                .bindPopup(`<b style="color:black">${sight.name}</b><br>${sight.desc}`);
+                        }
+                    });
+                }
+
+                // Main Location Marker (for non-travel days)
+                const icon = L.divIcon({
+                    className: 'bg-transparent',
+                    html: `<div class="w-3 h-3 bg-green-500 rounded-full border-2 border-white shadow-[0_0_10px_rgba(34,197,94,0.6)]"></div>`,
+                    iconSize: [12, 12]
+                });
+                L.marker(center, { icon: icon }).addTo(map);
+            }
+        }
+
+        // Function to interpolate position along the route
+        function interpolatePosition(route, progress) {
+            if (route.length < 2) return route[0];
+            
+            const totalSegments = route.length - 1;
+            const segmentIndex = Math.floor(progress * totalSegments);
+            const segmentProgress = (progress * totalSegments) % 1;
+            
+            if (segmentIndex >= totalSegments) {
+                return route[route.length - 1];
+            }
+            
+            const start = route[segmentIndex];
+            const end = route[segmentIndex + 1];
+            
+            return [
+                start[0] + (end[0] - start[0]) * segmentProgress,
+                start[1] + (end[1] - start[1]) * segmentProgress
+            ];
+        }
+
+        // Animate the train movement
+        function animateTrain() {
+            let progress = 0.3; // Start at current position
+            
+            setInterval(() => {
+                if (trainMarker && routeLine) {
+                    progress += 0.001; // Slow movement
+                    if (progress > 1) progress = 0; // Reset when complete
+                    
+                    const pos = interpolatePosition(tripData.places[0].days[0].route, progress);
+                    trainMarker.setLatLng(pos);
+                }
+            }, 100);
+        }
+
+        function panTo(lat, lng) {
+            if(map) {
+                map.flyTo([lat, lng], 15);
+            }
+        }
+
+        // Export functionality
+        function exportDashboard() {
+            const zip = new JSZip();
+
+            // Add current HTML
+            const htmlContent = document.documentElement.outerHTML;
+            zip.file("enhanced_itinerary_dashboard.html", htmlContent);
+
+            // Add Text Summary
+            let textSummary = `TRIP: ${tripData.tripName}\nDATES: ${tripData.dates}\n\n`;
+            tripData.places.forEach(place => {
+                textSummary += `PLACE: ${place.name}\n`;
+                place.days.forEach(day => {
+                    textSummary += `  DAY ${day.dayNum} - ${day.date}: ${day.title}\n`;
+                    day.activities.forEach(act => {
+                        textSummary += `    [${act.time}] ${act.text}\n`;
+                    });
+                    if(day.food) {
+                        textSummary += `    Food Recommendations: ${day.food.map(f => f.name).join(', ')}\n`;
+                    }
+                    textSummary += '\n';
+                });
+                textSummary += '-----------------------------------\n';
+            });
+            zip.file("itinerary_summary.txt", textSummary);
+
+            // Add CSS (inline extracted)
+            zip.file("README.txt", "Open enhanced_itinerary_dashboard.html in your browser to view the interactive dashboard. Internet connection required for images and maps.");
+
+            // Generate and Save
+            zip.generateAsync({type:"blob"})
+            .then(function(content) {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = "Himachal_Itinerary_Package.zip";
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
