@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Final Train Route Dashboard - Gao Sampark Kranti 12449</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Material Symbols -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" />
+    
+    <style>
+        .glass-card {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .progress-bar {
+            height: 8px;
+            background: linear-gradient(to right, #3b82f6, #8b5cf6);
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .time-marker {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #f59e0b;
+            border: 3px solid white;
+            border-radius: 50%;
+            z-index: 1000;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        
+        .train-icon {
+            font-size: 28px;
+            color: #ef4444;
+            animation: trainMove 1.5s infinite alternate;
+        }
+        
+        @keyframes trainMove {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.1); }
+        }
+        
+        .station-marker {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+        }
+        
+        .station-past {
+            background: #10b981;
+            border: 2px solid #ffffff;
+        }
+        
+        .station-current {
+            background: #f59e0b;
+            border: 2px solid #ffffff;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .station-future {
+            background: #9ca3af;
+            border: 2px solid #ffffff;
+        }
+        
+        .route-line {
+            stroke: #3b82f6;
+            stroke-width: 4;
+            fill: none;
+            stroke-dasharray: 10, 5;
+        }
+        
+        .route-progress {
+            stroke: #10b981;
+            stroke-width: 4;
+            fill: none;
+        }
+        
+        .day-indicator {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+    <div class="flex flex-col lg:flex-row h-screen">
+        <!-- Left Sidebar -->
+        <div class="w-full lg:w-96 bg-gray-800/80 backdrop-blur border-r border-gray-700 flex flex-col">
+            <!-- Header -->
+            <div class="p-6 border-b border-gray-700">
+                <h1 class="text-2xl font-bold text-white">Train Route Dashboard</h1>
+                <p class="text-gray-400 text-sm">Gao Sampark Kranti (12449) - Vasai to Chandigarh</p>
+                
+                <!-- Train Info -->
+                <div class="mt-4 glass-card rounded-xl p-4">
+                    <div class="flex items-center mb-3">
+                        <span class="material-symbols-outlined text-red-500 mr-3 train-icon">train</span>
+                        <div>
+                            <h3 class="font-bold text-lg">Gao Sampark Kranti</h3>
+                            <p class="text-sm text-gray-400">Train No. 12449</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div>
+                            <span class="text-gray-400 block">Departure:</span>
+                            <div class="font-medium">Vasai, 10th Feb 9:10 PM</div>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block">Arrival:</span>
+                            <div class="font-medium">Chandigarh, 11th Feb 6:25 PM</div>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block">Duration:</span>
+                            <div class="font-medium">33h 15m</div>
+                        </div>
+                        <div>
+                            <span class="text-gray-400 block">Distance:</span>
+                            <div class="font-medium">1,420 km</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <div class="flex justify-between text-xs text-gray-400 mb-1">
+                            <span>Overall Progress</span>
+                            <span>Day 1/2</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5">
+                            <div class="bg-gradient-to-r from-green-500 to-blue-500 h-2.5 rounded-full" style="width: 25%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Day Tabs -->
+            <div class="border-b border-gray-700 flex">
+                <button class="flex-1 text-center py-3 font-medium border-b-2 border-blue-500 text-blue-400">Day 1</button>
+                <button class="flex-1 text-center py-3 font-medium text-gray-400 hover:text-white">Day 2</button>
+            </div>
+
+            <!-- Timeline for Day 1 -->
+            <div class="flex-1 overflow-y-auto py-4 space-y-4" id="timeline">
+                <div class="px-4">
+                    <h3 class="text-lg font-bold mb-4">Day 1: 10th Feb, Tue</h3>
+                    
+                    <!-- Current Train Status -->
+                    <div class="glass-card rounded-xl p-4 mb-4 border-l-4 border-yellow-500">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="font-bold text-yellow-400">Current Status</h4>
+                                <p class="text-sm mt-1">Running on time</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-xs text-gray-400">Estimated Arrival</p>
+                                <p class="font-bold">Vapi - 11:45 PM</p>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-3">
+                            <div class="flex justify-between text-xs text-gray-400 mb-1">
+                                <span>Day 1 Progress</span>
+                                <span>21:10 - 00:00</span>
+                            </div>
+                            <div class="w-full bg-gray-700 rounded-full h-2.5">
+                                <div class="bg-gradient-to-r from-yellow-500 to-red-500 h-2.5 rounded-full" style="width: 45%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Station Timeline -->
+                    <div class="space-y-4">
+                        <!-- Vasai - Departure -->
+                        <div class="relative">
+                            <div class="absolute left-4 top-5 w-3 h-3 bg-green-500 rounded-full border-2 border-white z-10"></div>
+                            <div class="ml-10 pb-6">
+                                <div class="flex justify-between">
+                                    <div>
+                                        <h4 class="font-bold">Vasai</h4>
+                                        <p class="text-sm text-gray-400">Platform 2</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm text-gray-400">Scheduled</p>
+                                        <p class="font-bold">9:10 PM</p>
+                                    </div>
+                                </div>
+                                <p class="text-sm mt-1">Departure</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Palghar - Arrival -->
+                        <div class="relative">
+                            <div class="absolute left-4 top-5 w-3 h-3 bg-green-500 rounded-full border-2 border-white z-10"></div>
+                            <div class="ml-10 pb-6">
+                                <div class="flex justify-between">
+                                    <div>
+                                        <h4 class="font-bold">Palghar</h4>
+                                        <p class="text-sm text-gray-400">Platform 1</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm text-gray-400">Arrived</p>
+                                        <p class="font-bold">10:30 PM</p>
+                                    </div>
+                                </div>
+                                <p class="text-sm mt-1">Stop: 2 mins</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Vapi - Next -->
+                        <div class="relative">
+                            <div class="absolute left-4 top-5 w-3 h-3 bg-yellow-500 rounded-full border-2 border-white z-10 animate-pulse"></div>
+                            <div class="ml-10 pb-6">
+                                <div class="flex justify-between">
+                                    <div>
+                                        <h4 class="font-bold text-yellow-400">Vapi</h4>
+                                        <p class="text-sm text-gray-400">Platform 2 (estimated)</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm text-gray-400">Next Stop</p>
+                                        <p class="font-bold text-yellow-400">11:45 PM</p>
+                                    </div>
+                                </div>
+                                <p class="text-sm mt-1">Stop: 3 mins</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Surat - Upcoming -->
+                        <div class="relative">
+                            <div class="absolute left-4 top-5 w-3 h-3 bg-gray-500 rounded-full border-2 border-white z-10"></div>
+                            <div class="ml-10 pb-6">
+                                <div class="flex justify-between">
+                                    <div>
+                                        <h4 class="font-bold">Surat</h4>
+                                        <p class="text-sm text-gray-400">Platform 3 (estimated)</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm text-gray-400">Scheduled</p>
+                                        <p class="font-bold">1:45 AM</p>
+                                    </div>
+                                </div>
+                                <p class="text-sm mt-1">Stop: 5 mins</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Next day continuation -->
+                        <div class="relative">
+                            <div class="absolute left-4 top-5 w-3 h-3 bg-blue-500 rounded-full border-2 border-white z-10"></div>
+                            <div class="ml-10">
+                                <div class="flex justify-between">
+                                    <div>
+                                        <h4 class="font-bold">Continue Journey</h4>
+                                        <p class="text-sm text-gray-400">Day 2</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm text-gray-400">Scheduled</p>
+                                        <p class="font-bold">12:00 AM</p>
+                                    </div>
+                                </div>
+                                <p class="text-sm mt-1">Travel continues to Chandigarh</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Train Details -->
+                <div class="px-4 mt-4">
+                    <h3 class="text-lg font-bold mb-3">Train Details</h3>
+                    <div class="glass-card rounded-xl p-4 space-y-3">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Coach Type:</span>
+                            <span>3A, 2A, SL</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Food:</span>
+                            <span>Available</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">WiFi:</span>
+                            <span>Not Available</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Current Speed:</span>
+                            <span>85 km/h</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Next Major Stop:</span>
+                            <span>Surat</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Map Area -->
+        <div class="flex-1 flex flex-col">
+            <!-- Map Widget -->
+            <div class="flex-1 relative overflow-hidden">
+                <div id="map" class="w-full h-full z-0"></div>
+                
+                <!-- Map Controls -->
+                <div class="absolute top-4 right-4 z-[1000] flex flex-col space-y-2">
+                    <button class="bg-gray-800/80 backdrop-blur text-white p-2 rounded-lg hover:bg-gray-700 transition-colors">
+                        <span class="material-symbols-outlined">zoom_in</span>
+                    </button>
+                    <button class="bg-gray-800/80 backdrop-blur text-white p-2 rounded-lg hover:bg-gray-700 transition-colors">
+                        <span class="material-symbols-outlined">zoom_out</span>
+                    </button>
+                    <button class="bg-gray-800/80 backdrop-blur text-white p-2 rounded-lg hover:bg-gray-700 transition-colors">
+                        <span class="material-symbols-outlined">my_location</span>
+                    </button>
+                </div>
+                
+                <!-- Train Info Overlay -->
+                <div class="absolute bottom-4 left-4 z-[1000] glass-card rounded-xl p-4 max-w-xs">
+                    <div class="flex items-center mb-2">
+                        <span class="material-symbols-outlined text-red-500 mr-2 train-icon">train</span>
+                        <div>
+                            <h4 class="font-bold">Gao Sampark Kranti</h4>
+                            <p class="text-sm text-gray-400">12449 | Vasai → Chandigarh</p>
+                        </div>
+                    </div>
+                    <div class="text-sm">
+                        <div class="flex justify-between">
+                            <span>Current Location:</span>
+                            <span class="font-medium">Between Palghar & Vapi</span>
+                        </div>
+                        <div class="flex justify-between mt-1">
+                            <span>Distance Covered:</span>
+                            <span class="font-medium">125 km</span>
+                        </div>
+                        <div class="flex justify-between mt-1">
+                            <span>ETA Chandigarh:</span>
+                            <span class="font-medium">17h 45m</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Legend -->
+                <div class="absolute bottom-4 right-4 z-[1000] glass-card rounded-xl p-3 text-xs">
+                    <div class="flex items-center mb-1">
+                        <div class="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
+                        <span>Passed Station</span>
+                    </div>
+                    <div class="flex items-center mb-1">
+                        <div class="w-3 h-3 bg-yellow-500 rounded-full mr-2 animate-pulse"></div>
+                        <span>Current Station</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-3 h-3 bg-gray-500 rounded-full mr-2"></div>
+                        <span>Upcoming Station</span>
+                    </div>
+                </div>
+                
+                <!-- Map Attribution -->
+                <div class="absolute bottom-3 left-3 z-[400] bg-gray-900/80 backdrop-blur px-3 py-1 rounded-full text-xs text-white border border-gray-700 pointer-events-none">
+                    Leaflet | © OpenStreetMap
+                </div>
+            </div>
+
+            <!-- Station Details Panel -->
+            <div class="h-48 bg-gray-800/60 backdrop-blur border-t border-gray-700 p-4 overflow-y-auto">
+                <h3 class="text-lg font-bold mb-3">Current Station Details</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="glass-card rounded-xl p-4">
+                        <h4 class="font-bold text-yellow-400 mb-2">Vapi</h4>
+                        <p class="text-sm text-gray-400 mb-2">Arrival: 11:45 PM</p>
+                        <p class="text-sm">Next stop in: <span class="font-medium">1h 30m</span></p>
+                        <p class="text-sm mt-1">Platform: <span class="font-medium">2 (estimated)</span></p>
+                    </div>
+                    
+                    <div class="glass-card rounded-xl p-4">
+                        <h4 class="font-bold mb-2">Distance Information</h4>
+                        <p class="text-sm">Vasai to Vapi: <span class="font-medium">150 km</span></p>
+                        <p class="text-sm">Vapi to Surat: <span class="font-medium">120 km</span></p>
+                        <p class="text-sm mt-1">Total journey: <span class="font-medium">1,420 km</span></p>
+                    </div>
+                    
+                    <div class="glass-card rounded-xl p-4">
+                        <h4 class="font-bold mb-2">Arrival Forecast</h4>
+                        <p class="text-sm">Surat: <span class="font-medium">1:45 AM</span></p>
+                        <p class="text-sm">Bharuch: <span class="font-medium">3:15 AM</span></p>
+                        <p class="text-sm mt-1">Vadodara: <span class="font-medium">5:20 AM</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Train route data for Gao Sampark Kranti 12449
+        const trainRoute = {
+            trainNumber: "12449",
+            trainName: "Gao Sampark Kranti",
+            origin: "Vasai",
+            destination: "Chandigarh",
+            originCoords: [19.3833, 72.8333],
+            destinationCoords: [30.7333, 76.7794],
+            // Detailed route with major stations
+            stations: [
+                { name: "Vasai", time: "21:10", coords: [19.3833, 72.8333], type: "departure", platform: 2 },
+                { name: "Palghar", time: "22:30", coords: [19.3116, 72.8275], type: "stop", platform: 1, duration: 2 },
+                { name: "Vapi", time: "23:45", coords: [19.0760, 72.8777], type: "stop", platform: 2, duration: 3 },
+                { name: "Surat", time: "01:45", coords: [21.1702, 72.8311], type: "stop", platform: 3, duration: 5 },
+                { name: "Bharuch", time: "03:15", coords: [21.6906, 73.0922], type: "stop", platform: 1, duration: 3 },
+                { name: "Vadodara", time: "05:20", coords: [22.3072, 73.1828], type: "stop", platform: 2, duration: 5 },
+                { name: "Ratlam", time: "10:30", coords: [23.6280, 75.1013], type: "stop", platform: 1, duration: 10 },
+                { name: "Indore", time: "12:00", coords: [22.7196, 75.8577], type: "stop", platform: 2, duration: 15 },
+                { name: "Bhopal", time: "14:40", coords: [23.2592, 77.4126], type: "stop", platform: 1, duration: 10 },
+                { name: "Jhansi", time: "20:15", coords: [25.4485, 78.5691], type: "stop", platform: 2, duration: 10 },
+                { name: "Gwalior", time: "22:45", coords: [26.2183, 78.1828], type: "stop", platform: 1, duration: 5 },
+                { name: "Delhi", time: "02:30+1", coords: [28.6139, 77.2090], type: "stop", platform: 3, duration: 20 },
+                { name: "Chandigarh", time: "18:25+1", coords: [30.7333, 76.7794], type: "arrival", platform: 1 }
+            ],
+            // More detailed route points for smooth visualization
+            routePoints: [
+                [19.3833, 72.8333], // Vasai
+                [19.3500, 72.8300], // Near Vasai
+                [19.3116, 72.8275], // Palghar
+                [19.2000, 72.8500], // Approaching Vapi
+                [19.0760, 72.8777], // Vapi
+                [19.5000, 72.9000], // Leaving Vapi
+                [20.0000, 72.9500], // Middle route
+                [20.5000, 73.0000], // Approaching Surat
+                [21.1702, 72.8311], // Surat
+                [21.4000, 73.0000], // Between Surat and Bharuch
+                [21.6906, 73.0922], // Bharuch
+                [21.9000, 73.2000], // Approaching Vadodara
+                [22.3072, 73.1828], // Vadodara
+                [22.5000, 74.0000], // Middle Gujarat
+                [23.0000, 74.5000], // Approaching MP
+                [23.6280, 75.1013], // Ratlam
+                [23.0000, 75.5000], // Moving in MP
+                [22.7196, 75.8577], // Indore
+                [23.0000, 76.5000], // Central MP
+                [23.2592, 77.4126], // Bhopal
+                [24.0000, 78.0000], // Approaching UP
+                [25.0000, 78.0000], // UP border
+                [25.4485, 78.5691], // Jhansi
+                [26.0000, 78.0000], // Approaching Gwalior
+                [26.2183, 78.1828], // Gwalior
+                [27.0000, 78.0000], // Moving towards Delhi
+                [28.0000, 77.5000], // Approaching Delhi
+                [28.6139, 77.2090], // Delhi
+                [29.0000, 77.0000], // Approaching Chandigarh
+                [30.0000, 76.5000], // Haryana
+                [30.7333, 76.7794]  // Chandigarh
+            ]
+        };
+
+        // Initialize map
+        let map = null;
+        let trainMarker = null;
+        let routeLine = null;
+        let progressLine = null;
+        let stationMarkers = [];
+        let animationProgress = 0.25; // Start at 25% progress
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            animateTrain();
+            updateStationMarkers();
+        });
+
+        function initMap() {
+            // Create the map instance
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            });
+
+            // Use OpenStreetMap tiles
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 13
+            }).addTo(map);
+
+            // Create the full route line
+            routeLine = L.polyline(trainRoute.routePoints, {
+                color: '#9ca3af',
+                weight: 4,
+                opacity: 0.6,
+                dashArray: '10, 10'
+            }).addTo(map);
+
+            // Create the progress line (showing how much of the journey is completed)
+            const progressPoints = trainRoute.routePoints.slice(0, Math.ceil(animationProgress * trainRoute.routePoints.length));
+            progressLine = L.polyline(progressPoints, {
+                color: '#10b981',
+                weight: 6,
+                opacity: 0.9
+            }).addTo(map);
+
+            // Fit the map view to show the entire route
+            map.fitBounds(routeLine.getBounds(), { padding: [50, 50] });
+        }
+
+        function updateStationMarkers() {
+            // Clear existing station markers
+            stationMarkers.forEach(marker => map.removeLayer(marker));
+            stationMarkers = [];
+
+            // Add markers for each station
+            trainRoute.stations.forEach((station, index) => {
+                let markerColor = '#9ca3af'; // Future station
+                let zIndex = 100;
+                
+                // Determine station status based on current progress
+                const stationProgress = index / (trainRoute.stations.length - 1);
+                
+                if (stationProgress < animationProgress) {
+                    // Passed station
+                    markerColor = '#10b981';
+                    zIndex = 102;
+                } else if (Math.abs(stationProgress - animationProgress) < 0.02) {
+                    // Current station
+                    markerColor = '#f59e0b';
+                    zIndex = 103;
+                } else {
+                    // Future station
+                    markerColor = '#9ca3af';
+                    zIndex = 100;
+                }
+
+                const marker = L.marker(station.coords, {
+                    icon: L.divIcon({
+                        className: 'bg-transparent',
+                        html: `<div class="w-4 h-4 rounded-full border-2 border-white" style="background: ${markerColor}; z-index: ${zIndex}"></div>`,
+                        iconSize: [16, 16]
+                    })
+                }).addTo(map);
+
+                marker.bindPopup(`
+                    <b style="color: black">${station.name}</b><br>
+                    <small>Scheduled: ${station.time}</small><br>
+                    <small>Platform: ${station.platform}</small>
+                `);
+
+                stationMarkers.push(marker);
+            });
+        }
+
+        function animateTrain() {
+            // Animate the train marker along the route
+            setInterval(() => {
+                animationProgress += 0.0005; // Slow movement
+                if (animationProgress > 1) animationProgress = 0; // Reset when complete
+
+                // Update progress line
+                if (progressLine) {
+                    map.removeLayer(progressLine);
+                }
+                
+                const progressPoints = trainRoute.routePoints.slice(0, Math.ceil(animationProgress * trainRoute.routePoints.length));
+                progressLine = L.polyline(progressPoints, {
+                    color: '#10b981',
+                    weight: 6,
+                    opacity: 0.9
+                }).addTo(map);
+
+                // Update train position
+                if (trainMarker) {
+                    map.removeLayer(trainMarker);
+                }
+
+                // Calculate train position based on progress
+                const position = interpolatePosition(trainRoute.routePoints, animationProgress);
+                
+                trainMarker = L.marker(position, {
+                    icon: L.divIcon({
+                        className: 'bg-transparent',
+                        html: '<span class="material-symbols-outlined text-red-500 train-icon" style="font-size: 32px;">train</span>',
+                        iconSize: [32, 32]
+                    })
+                }).addTo(map);
+
+                // Update station markers to reflect current status
+                updateStationMarkers();
+
+                // Update progress bars in UI
+                const overallProgress = document.querySelector('.bg-gradient-to-r.from-green-500.to-blue-500');
+                if (overallProgress) {
+                    overallProgress.style.width = `${animationProgress * 100}%`;
+                }
+
+                const day1Progress = document.querySelector('.bg-gradient-to-r.from-yellow-500.to-red-500');
+                if (day1Progress) {
+                    // Day 1 progress (first half of journey)
+                    const day1ProgressPercent = Math.min(100, animationProgress * 200);
+                    day1Progress.style.width = `${day1ProgressPercent}%`;
+                }
+            }, 100);
+        }
+
+        // Function to interpolate position along the route
+        function interpolatePosition(route, progress) {
+            if (route.length < 2) return route[0];
+            
+            const totalSegments = route.length - 1;
+            const segmentIndex = Math.floor(progress * totalSegments);
+            const segmentProgress = (progress * totalSegments) % 1;
+            
+            if (segmentIndex >= totalSegments) {
+                return route[route.length - 1];
+            }
+            
+            const start = route[segmentIndex];
+            const end = route[segmentIndex + 1];
+            
+            return [
+                start[0] + (end[0] - start[0]) * segmentProgress,
+                start[1] + (end[1] - start[1]) * segmentProgress
+            ];
+        }
+
+        function panToStation(stationCoords) {
+            if(map) {
+                map.flyTo(stationCoords, 12);
+            }
+        }
+    </script>
+</body>
+</html>
